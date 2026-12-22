@@ -94,8 +94,10 @@ export async function planApply(
 
   // Read-set validation: every observed record must still be at its observed version.
   const observed = new Map<string, RowState>();
-  for (const check of checks.values()) {
-    const current = await reader.read(check.collection, check.key);
+  const read = await Promise.all(
+    [...checks.values()].map(async (check) => ({ check, current: await reader.read(check.collection, check.key) })),
+  );
+  for (const { check, current } of read) {
     if (current.version !== check.version) {
       throw new StorageError("CONFLICT", `Record ${check.collection}/${check.key} changed (expected version ${check.version}, found ${current.version}).`);
     }

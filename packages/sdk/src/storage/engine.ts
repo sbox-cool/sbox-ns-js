@@ -68,11 +68,8 @@ export function createEndpointStorage(engine: StorageEngine, options: EndpointSt
     // Validate every seed record, including ones that already exist.
     await planApply(registry, seeds.map(toPut), { expectedVersions: seeds.map(toAbsent) }, EMPTY_READER);
     await engine.atomic(async (reader) => {
-      const missing: SeedRecord[] = [];
-      for (const seed of seeds) {
-        const current = await reader.read(seed.collection, seed.key);
-        if (current.version === 0) missing.push(seed);
-      }
+      const read = await Promise.all(seeds.map(async (seed) => ({ seed, current: await reader.read(seed.collection, seed.key) })));
+      const missing = read.filter(({ current }) => current.version === 0).map(({ seed }) => seed);
       return planApply(registry, missing.map(toPut), { expectedVersions: missing.map(toAbsent) }, reader);
     });
   });
